@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Haushalt & Vermögen</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1b2430;--mute:#6b7685;--line:#e3e7ec;--acc:#2b6cb0;--good:#2f855a;--bad:#c53030;--warn:#b7791f}
+@media(prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1b222b;--ink:#e8ecf1;--mute:#93a0b0;--line:#2b3440;--acc:#63a4e8;--good:#48bb78;--bad:#fc8181;--warn:#ecc94b}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;position:sticky;top:0;z-index:5}
+.top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+h1{font-size:18px;margin:0 auto 0 0}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:8px}
+nav button{border:0;background:none;color:var(--mute);padding:7px 12px;border-radius:8px;cursor:pointer;font:inherit;white-space:nowrap}
+nav button.on{background:var(--acc);color:#fff}
+main{max-width:1050px;margin:0 auto;padding:16px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 10px}
+.kpi small{color:var(--mute);display:block}.kpi b{font-size:22px}
+.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}.mute{color:var(--mute)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--mute);font-weight:500;font-size:13px}
+td.r,th.r{text-align:right}
+input,select,button.b{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;max-width:100%}
+td input{width:100%;min-width:60px}
+button.b{cursor:pointer;background:var(--acc);color:#fff;border:0}
+button.b.s{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+button.x{border:0;background:none;color:var(--bad);cursor:pointer;font-size:16px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:80px}
+.bar i{display:block;height:100%;background:var(--acc)}
+.bar i.over{background:var(--bad)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.tip{padding:8px 10px;border-left:4px solid var(--acc);background:var(--bg);border-radius:6px;margin:6px 0}
+.tip.warn{border-color:var(--warn)}.tip.bad{border-color:var(--bad)}.tip.good{border-color:var(--good)}
+.scroll{overflow-x:auto}
+svg text{fill:var(--mute);font-size:11px}
+small.note{color:var(--mute)}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>💶 Haushalt &amp; Vermögen</h1>
+    <select id="pf" onchange="setPerson(this.value)"></select>
+    <input type="month" id="mo" onchange="setMonth(this.value)">
+  </div>
+  <nav id="nav"></nav>
+</header>
+<main id="app"></main>
+
+<script>
+/* ---------- Grunddaten ---------- */
+const CATS=['Wohnen','Lebensmittel','Mobilität','Versicherung','Abos','Freizeit','Gesundheit','Shopping','Sonstiges'];
+const SPECIAL=['Einkommen','Sparen/Invest','Umbuchung'];
+const ALLCATS=[...CATS,...SPECIAL];
+const COLORS=['#2b6cb0','#2f855a','#dd6b20','#805ad5','#d53f8c','#319795','#b7791f','#718096','#e53e3e'];
+const DEFAULT_RULES=[['miete','Wohnen'],['nebenkosten','Wohnen'],['stadtwerke','Wohnen'],['strom','Wohnen'],['vattenfall','Wohnen'],['rewe','Lebensmittel'],['edeka','Lebensmittel'],['aldi','Lebensmittel'],['lidl','Lebensmittel'],['kaufland','Lebensmittel'],['penny','Lebensmittel'],['dm drogerie','Lebensmittel'],['rossmann','Lebensmittel'],['tankstelle','Mobilität'],['aral','Mobilität'],['shell','Mobilität'],['deutsche bahn','Mobilität'],['bvg','Mobilität'],['uber','Mobilität'],['versicherung','Versicherung'],['allianz','Versicherung'],['huk','Versicherung'],['amazon prime','Abos'],['netflix','Abos'],['spotify','Abos'],['disney','Abos'],['dazn','Abos'],['apple com bill','Abos'],['telekom','Abos'],['vodafone','Abos'],['fitnessstudio','Abos'],['restaurant','Freizeit'],['kino','Freizeit'],['cafe','Freizeit'],['lieferando','Freizeit'],['urlaub','Freizeit'],['apotheke','Gesundheit'],['arzt','Gesundheit'],['amazon','Shopping'],['zalando','Shopping'],['ikea','Shopping'],['gehalt','Einkommen'],['lohn','Einkommen'],['sparplan','Sparen/Invest'],['trade republic','Sparen/Invest'],['scalable','Sparen/Invest'],['depot','Sparen/Invest']];
+const KEY='finanzen-v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(n||0);
+const pct=n=>(isFinite(n)?n:0).toLocaleString('de-DE',{maximumFractionDigits:1})+' %';
+const uid=()=>Math.random().toString(36).slice(2,10);
+const ym=d=>d.slice(0,7);
+const curMonth=()=>new Date().toISOString().slice(0,7);
+const sum=a=>a.reduce((x,y)=>x+y,0);
+
+function fresh(){return{persons:['Ich','Partner/in'],tx:[],rules:[],budgets:{},goals:[],assets:[],snapshots:[],holdings:[],newMoney:500}}
+function load(){try{return Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){return fresh()}}
+function save(){localStorage.setItem(KEY,JSON.stringify(S))}
+let S=load(),view='overview',month=curMonth(),person='all';
+
+/* ---------- Kategorisierung ---------- */
+const norm=s=>String(s).toLowerCase().replace(/[^a-zäöüß\s]/g,' ').replace(/\s+/g,' ').trim();
+const mkey=d=>norm(d).split(' ').slice(0,3).join(' ');
+function categorize(desc,amount){
+  const n=norm(desc);
+  for(const r of [...S.rules.map(r=>[r.kw,r.cat]),...DEFAULT_RULES]) if(n.includes(norm(r[0])))return r[1];
+  return amount>0?'Einkommen':'Sonstiges';
+}
+
+/* ---------- CSV-Import ---------- */
+function parseCSV(text){
+  const head=text.split(/\r?\n/).slice(0,30).join('\n');
+  const delim=[';',',','\t'].map(d=>[d,head.split(d).length]).sort((a,b)=>b[1]-a[1])[0][0];
+  const rows=[];let row=[],cur='',q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c=='"'){if(text[i+1]=='"'){cur+='"';i++}else q=false}else cur+=c}
+    else if(c=='"')q=true;
+    else if(c==delim){row.push(cur);cur=''}
+    else if(c=='\n'){row.push(cur);rows.push(row);row=[];cur=''}
+    else if(c!='\r')cur+=c}
+  if(cur||row.length){row.push(cur);rows.push(row)}
+  return rows.filter(r=>r.some(x=>x.trim()));
+}
+function pd(s){s=(s||'').trim();let m;
+  if(m=s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})/)){let y=+m[3];if(y<100)y+=2000;return`${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`}
+  if(m=s.match(/^\d{4}-\d{2}-\d{2}/))return m[0];
+  return null}
+function pn(s){s=String(s??'').replace(/[^\d,.\-+]/g,'');if(!s)return NaN;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');return parseFloat(s)}
+const hash=s=>{let h=5381;for(const c of s)h=((h<<5)+h+c.charCodeAt(0))|0;return(h>>>0).toString(36)};
+function importRows(rows,who){
+  const hi=rows.findIndex(r=>r.length>=3&&r.join(' ').toLowerCase().includes('betrag')&&/datum|buchung|valuta/i.test(r.join(' ')));
+  if(hi<0)return{err:'Keine Kopfzeile mit Datum und Betrag gefunden.'};
+  const h=rows[hi].map(x=>x.toLowerCase().trim());
+  const find=(...ks)=>{for(const k of ks){const i=h.findIndex(x=>x.includes(k));if(i>=0)return i}return -1};
+  const di=find('buchungstag','buchungsdatum','buchung','datum','valuta');
+  let ai=h.findIndex(x=>/^betrag/.test(x));if(ai<0)ai=find('betrag');
+  const descIdx=h.map((x,i)=>/verwendungszweck|beschreibung|empf|zahlungspflichtig|auftraggeber|^name|payee|reference|buchungstext/.test(x)?i:-1).filter(i=>i>=0&&i!==ai&&i!==di);
+  let added=0,dup=0,bad=0;const have=new Set(S.tx.map(t=>t.id));
+  for(const r of rows.slice(hi+1)){
+    const date=pd(r[di]),amount=pn(r[ai]);
+    if(!date||isNaN(amount)){bad++;continue}
+    const desc=descIdx.map(i=>(r[i]||'').trim()).filter(Boolean).join(' · ')||'(ohne Text)';
+    const base=`${date}|${amount}|${desc}|${who}`;let id=hash(base),n=1;
+    // identische Buchungen am selben Tag im selben Import bleiben erhalten
+    while(S.tx.some(t=>t.id===id&&t._imp===cur_imp)){id=hash(base+(++n))}
+    if(have.has(id)){dup++;continue}
+    S.tx.push({id,date,amount,desc,cat:categorize(desc,amount),person:who,_imp:cur_imp});have.add(id);added++}
+  return{added,dup,bad};
+}
+let cur_imp=0;
+async function onFile(inp){
+  const f=inp.files[0];if(!f)return;
+  const buf=await f.arrayBuffer();let text;
+  try{text=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){text=new TextDecoder('windows-1252').decode(buf)}
+  cur_imp=Date.now();
+  const res=importRows(parseCSV(text.replace(/^﻿/,'')),$('#impPerson').value);
+  inp.value='';
+  if(res.err){alert(res.err);return}
+  S.tx.forEach(t=>delete t._imp);save();render();
+  alert(`${res.added} neue Buchungen importiert, ${res.dup} Duplikate übersprungen, ${res.bad} Zeilen ignoriert.`);
+}
+
+/* ---------- Auswertung ---------- */
+function txs(f={}){return S.tx.filter(t=>(!f.month||t.date.startsWith(f.month))&&(f.person===undefined||f.person==='all'||t.person===f.person))}
+function sums(list){
+  let inc=0,exp=0,sav=0;const byCat={};
+  for(const t of list){
+    if(t.cat==='Umbuchung')continue;
+    if(t.cat==='Sparen/Invest'){sav-=t.amount;continue}
+    if(t.cat==='Einkommen'){inc+=t.amount;continue}
+    exp-=t.amount;byCat[t.cat]=(byCat[t.cat]||0)-t.amount}
+  return{inc,exp,sav,byCat,rate:inc>0?(inc-exp)/inc*100:0};
+}
+function monthsBack(m,n){const[y,mo]=m.split('-').map(Number);const out=[];for(let i=n-1;i>=0;i--){const d=new Date(y,mo-1-i,1);out.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`)}return out}
+function recurring(){
+  const g={};
+  for(const t of txs({person})){if(t.amount>=0||['Umbuchung','Sparen/Invest'].includes(t.cat))continue;const k=mkey(t.desc);if(k)(g[k]??=[]).push(t)}
+  const out=[];
+  for(const[k,l]of Object.entries(g)){
+    const months=new Set(l.map(t=>ym(t.date)));if(months.size<3||l.length/months.size>1.6)continue;
+    const a=l.map(t=>-t.amount),m=sum(a)/a.length,sd=Math.sqrt(sum(a.map(x=>(x-m)**2))/a.length);
+    if(m<1||sd/m>0.2)continue;
+    out.push({key:k,name:l[l.length-1].desc.slice(0,48),cat:l[0].cat,monthly:m,months:months.size})}
+  return out.sort((a,b)=>b.monthly-a.monthly);
+}
+function totalAssets(){return sum(S.assets.map(a=>+a.value||0))}
+function liquid(){return sum(S.assets.filter(a=>a.type==='Konto').map(a=>+a.value||0))}
+
+function tips(){
+  const T=[],m=month,cm=sums(txs({month:m,person}));
+  const prev=monthsBack(m,4).slice(0,3).map(x=>sums(txs({month:x,person})));
+  const hasData=cm.inc>0||cm.exp>0;
+  if(!S.tx.length)return[{lvl:'',t:'Importiere einen Kontoauszug (CSV) unter „Buchungen“, um Auswertungen und Tipps zu erhalten.'}];
+  if(hasData){
+    if(cm.inc>0){
+      if(cm.rate<10)T.push({lvl:'bad',t:`Sparquote nur ${pct(cm.rate)} (ohne Sparplan-Überweisungen). Faustregel: mindestens 15–20 % von den Einnahmen übrig lassen.`});
+      else if(cm.rate>=20)T.push({lvl:'good',t:`Starke Sparquote von ${pct(cm.rate)} – Überschüsse automatisch per Dauerauftrag in Sparplan/Ziele lenken.`});
+    }
+    for(const c of CATS){
+      const b=+S.budgets[c]||0,a=cm.byCat[c]||0;
+      if(b>0&&a>b)T.push({lvl:'warn',t:`${c}: ${fmt(a)} bei Budget ${fmt(b)} – ${fmt(a-b)} drüber.`});
+      const hist=prev.map(p=>p.byCat[c]||0).filter(x=>x>0);
+      if(hist.length>=2){const avg=sum(hist)/hist.length;if(a>avg*1.25&&a-avg>30)T.push({lvl:'warn',t:`${c}: ${fmt(a)} – ${pct((a/avg-1)*100)} über dem Schnitt der Vormonate (${fmt(avg)}).`})}
+    }
+  }
+  const rec=recurring(),recSum=sum(rec.map(r=>r.monthly));
+  if(rec.length)T.push({lvl:'',t:`${rec.length} wiederkehrende Zahlungen = ${fmt(recSum)}/Monat (${fmt(recSum*12)}/Jahr). Prüft Verträge, Abos und Tarife auf Kündigung oder Wechsel.`});
+  const avgExp=(()=>{const l=monthsBack(curMonth(),6).map(x=>sums(txs({month:x,person})).exp).filter(x=>x>0);return l.length?sum(l)/l.length:0})();
+  if(avgExp>0&&S.assets.length){
+    const mo=liquid()/avgExp;
+    if(mo<3)T.push({lvl:'bad',t:`Notgroschen deckt nur ${mo.toLocaleString('de-DE',{maximumFractionDigits:1})} Monatsausgaben. Ziel: 3–6 Monate (${fmt(avgExp*3)}–${fmt(avgExp*6)}) auf Tagesgeld, bevor ihr stärker investiert.`});
+    else if(mo>8)T.push({lvl:'',t:`Liquidität deckt ${mo.toLocaleString('de-DE',{maximumFractionDigits:1})} Monatsausgaben – mehr als nötig. Der Überschuss über 6 Monate kann langfristig investiert werden.`});
+    else T.push({lvl:'good',t:`Notgroschen ok: ${mo.toLocaleString('de-DE',{maximumFractionDigits:1})} Monatsausgaben abgedeckt.`});
+  }
+  const pf=pfStats();
+  if(pf.items.length&&pf.warnings.length)T.push({lvl:'warn',t:`Portfolio: ${pf.warnings.length} Hinweis(e) – siehe Tab „Portfolio“.`});
+  return T.length?T:[{lvl:'good',t:'Keine Auffälligkeiten im gewählten Monat.'}];
+}
+
+/* ---------- Portfolio ---------- */
+function pfStats(){
+  const items=S.holdings.map(h=>({...h,val:(+h.shares||0)*(+h.price||0)}));
+  const total=sum(items.map(i=>i.val)),tsum=sum(items.map(i=>+i.target||0));
+  items.forEach(i=>{i.w=total?i.val/total*100:0;i.dev=i.w-(+i.target||0)});
+  const warnings=[];
+  if(items.length&&Math.abs(tsum-100)>0.01)warnings.push(`Zielgewichte summieren sich auf ${pct(tsum)} statt 100 %.`);
+  items.forEach(i=>{
+    if(i.w>40&&items.length>1)warnings.push(`${i.name||i.ticker}: ${pct(i.w)} des Portfolios – Klumpenrisiko, falls es ein Einzelwert ist (ein breiter Welt-ETF darf groß sein, einzelne Aktien nicht).`);
+    if(Math.abs(i.dev)>=5&&tsum>0)warnings.push(`${i.name||i.ticker}: ${pct(Math.abs(i.dev))}-Punkte ${i.dev>0?'über':'unter'} dem Ziel (Ist ${pct(i.w)}, Ziel ${pct(+i.target||0)}) – Rebalancing fällig.`);
+    if((+i.ter||0)>0.4)warnings.push(`${i.name||i.ticker}: Kosten (TER) ${pct(+i.ter)} – günstigere Alternativen mit ähnlichem Index prüfen.`)});
+  if(items.length&&items.length<3)warnings.push('Weniger als 3 Positionen: Breite Streuung (z. B. Welt-ETF + ggf. Anleihen/Schwellenländer) reduziert das Risiko.');
+  return{items,total,tsum,warnings,ter:total?sum(items.map(i=>i.val*(+i.ter||0)))/total:0};
+}
+
+/* ---------- Ansichten ---------- */
+const TABS=[['overview','Übersicht'],['tx','Buchungen'],['budget','Budgets'],['wealth','Vermögen & Ziele'],['opt','Optimierung'],['pf','Portfolio'],['set','Einstellungen']];
+function opts(list,sel){return list.map(x=>`<option${x===sel?' selected':''}>${esc(x)}</option>`).join('')}
+function barChart(ms){
+  const data=ms.map(m=>{const s=sums(txs({month:m,person}));return{m,inc:s.inc,exp:s.exp}});
+  const mx=Math.max(1,...data.flatMap(d=>[d.inc,d.exp])),W=560,H=170,bw=W/data.length;
+  return`<svg viewBox="0 0 ${W} ${H+20}" width="100%" role="img" aria-label="Einnahmen und Ausgaben pro Monat">`+data.map((d,i)=>{
+    const x=i*bw,h1=d.inc/mx*H,h2=d.exp/mx*H;
+    return`<rect x="${x+bw*.12}" y="${H-h1}" width="${bw*.34}" height="${h1}" fill="var(--good)" rx="2"><title>Einnahmen ${fmt(d.inc)}</title></rect>
+    <rect x="${x+bw*.5}" y="${H-h2}" width="${bw*.34}" height="${h2}" fill="var(--bad)" rx="2"><title>Ausgaben ${fmt(d.exp)}</title></rect>
+    <text x="${x+bw/2}" y="${H+14}" text-anchor="middle">${d.m.slice(5)}/${d.m.slice(2,4)}</text>`}).join('')+`</svg>
+    <small class="note"><span class="good">■</span> Einnahmen <span class="bad">■</span> Ausgaben</small>`;
+}
+function lineChart(pts){
+  if(pts.length<2)return'<p class="mute">Speichere mindestens zwei Stände („Stand speichern“), um den Verlauf zu sehen.</p>';
+  const W=560,H=150,vs=pts.map(p=>p.total),mn=Math.min(...vs),mx=Math.max(...vs),r=(mx-mn)||1;
+  const xy=pts.map((p,i)=>[i/(pts.length-1)*(W-20)+10,H-(p.total-mn)/r*(H-20)-10]);
+  return`<svg viewBox="0 0 ${W} ${H+20}" width="100%"><polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="${xy.map(p=>p.join(',')).join(' ')}"/>`+
+  xy.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--acc)"><title>${pts[i].date}: ${fmt(pts[i].total)}</title></circle>`).join('')+
+  `<text x="10" y="${H+14}">${pts[0].date}</text><text x="${W-10}" y="${H+14}" text-anchor="end">${pts[pts.length-1].date}</text></svg>`;
+}
+function catBars(s){
+  const rows=Object.entries(s.byCat).sort((a,b)=>b[1]-a[1]);
+  if(!rows.length)return'<p class="mute">Keine Ausgaben im gewählten Zeitraum.</p>';
+  const mx=rows[0][1];
+  return`<table>`+rows.map(([c,v])=>`<tr><td>${esc(c)}</td><td style="width:45%"><div class="bar"><i style="width:${v/mx*100}%;background:${COLORS[ALLCATS.indexOf(c)%COLORS.length]}"></i></div></td><td class="r">${fmt(v)}</td></tr>`).join('')+`</table>`;
+}
+function tipsHtml(l){return l.map(t=>`<div class="tip ${t.lvl}">${esc(t.t)}</div>`).join('')}
+
+const V={
+overview(){
+  const s=sums(txs({month,person}));
+  const nw=totalAssets();
+  return`<div class="grid">
+   <div class="card kpi"><small>Einnahmen</small><b class="good">${fmt(s.inc)}</b></div>
+   <div class="card kpi"><small>Ausgaben</small><b class="bad">${fmt(s.exp)}</b></div>
+   <div class="card kpi"><small>In Sparplan/Depot</small><b>${fmt(s.sav)}</b></div>
+   <div class="card kpi"><small>Sparquote</small><b>${pct(s.rate)}</b></div>
+   <div class="card kpi"><small>Vermögen (alle)</small><b>${fmt(nw)}</b></div></div>
+   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+   <div class="card"><h2>Letzte 6 Monate</h2>${barChart(monthsBack(month,6))}</div>
+   <div class="card"><h2>Ausgaben nach Kategorie (${esc(month)})</h2>${catBars(s)}</div></div>
+   <div class="card"><h2>Empfehlungen</h2>${tipsHtml(tips().slice(0,5))}</div>`;
+},
+tx(){
+  const q=(window._q||'').toLowerCase();
+  let l=txs({month:month==='all'?undefined:month,person}).filter(t=>!q||t.desc.toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date));
+  const n=l.length;l=l.slice(0,300);
+  return`<div class="card"><h2>Kontoauszug importieren (CSV)</h2>
+   <div class="row"><label>Konto von <select id="impPerson">${opts(S.persons,S.persons[0])}</select></label>
+   <input type="file" accept=".csv,.txt,text/csv" onchange="onFile(this)"></div>
+   <small class="note">Erkennt Trennzeichen, Kopfzeile, deutsches Zahlenformat und Duplikate automatisch. Alles bleibt im Browser.</small></div>
+   <div class="card"><div class="row"><h2 style="margin:0">Buchungen (${n})</h2>
+   <input placeholder="Suche…" value="${esc(window._q||'')}" onchange="window._q=this.value;render()">
+   <button class="b s" onclick="addTx()">+ Buchung</button></div>
+   <div class="scroll"><table><tr><th>Datum</th><th>Text</th><th>Person</th><th>Kategorie</th><th class="r">Betrag</th><th></th></tr>`+
+   l.map(t=>`<tr><td>${t.date}</td><td>${esc(t.desc.slice(0,90))}</td><td>${esc(t.person)}</td>
+    <td><select onchange="setCat('${t.id}',this.value)">${opts(ALLCATS,t.cat)}</select></td>
+    <td class="r ${t.amount<0?'':'good'}">${fmt(t.amount)}</td><td><button class="x" onclick="delTx('${t.id}')">×</button></td></tr>`).join('')+`</table></div>
+   ${n>300?'<small class="note">Nur die ersten 300 Treffer angezeigt – Suche oder Monat eingrenzen.</small>':''}</div>`;
+},
+budget(){
+  const s=sums(txs({month,person})),tb=sum(CATS.map(c=>+S.budgets[c]||0));
+  return`<div class="card"><h2>Monatsbudgets – ${esc(month)}</h2>
+   <div class="row"><button class="b s" onclick="suggestBudgets()">Vorschlag aus den letzten 3 Monaten</button>
+   <small class="note">Budgets gelten für den Haushalt (beide Personen). Die Ansicht folgt dem Personenfilter oben.</small></div>
+   <div class="scroll"><table><tr><th>Kategorie</th><th>Budget/Monat</th><th>Ist</th><th style="width:30%">Auslastung</th><th class="r">Rest</th></tr>`+
+   CATS.map(c=>{const b=+S.budgets[c]||0,a=s.byCat[c]||0,p=b?a/b*100:0;
+    return`<tr><td>${c}</td><td><input type="number" step="any" min="0" value="${b||''}" onchange="S.budgets['${c}']=+this.value;save();render()"></td><td>${fmt(a)}</td>
+    <td><div class="bar"><i class="${p>100?'over':''}" style="width:${Math.min(p,100)}%"></i></div></td><td class="r ${b-a<0?'bad':'good'}">${b?fmt(b-a):'–'}</td></tr>`}).join('')+
+   `<tr><th>Summe</th><th>${fmt(tb)}</th><th>${fmt(s.exp)}</th><th></th><th class="r ${tb-s.exp<0?'bad':'good'}">${tb?fmt(tb-s.exp):'–'}</th></tr></table></div></div>`;
+},
+wealth(){
+  const types=['Konto','Depot','Immobilie','Sonstiges','Schulden'];
+  const gl=S.goals.map(g=>{const rest=Math.max(0,g.target-g.current),mo=g.monthly>0?Math.ceil(rest/g.monthly):null;
+    let eta='–';if(rest<=0)eta='erreicht ✓';else if(mo){const d=new Date();d.setMonth(d.getMonth()+mo);eta=d.toLocaleDateString('de-DE',{month:'long',year:'numeric'})+` (${mo} Mon.)`}
+    return`<tr><td><input value="${esc(g.name)}" onchange="upd('goals','${g.id}','name',this)"></td>
+    <td><input type="number" step="any" value="${g.target}" onchange="upd('goals','${g.id}','target',this,1)"></td>
+    <td><input type="number" step="any" value="${g.current}" onchange="upd('goals','${g.id}','current',this,1)"></td>
+    <td><input type="number" step="any" value="${g.monthly}" onchange="upd('goals','${g.id}','monthly',this,1)"></td>
+    <td><div class="bar"><i style="width:${Math.min(100,g.target?g.current/g.target*100:0)}%"></i></div><small>${pct(g.target?g.current/g.target*100:0)} · ${eta}</small></td>
+    <td><button class="x" onclick="del('goals','${g.id}')">×</button></td></tr>`}).join('');
+  const as=S.assets.map(a=>`<tr><td><input value="${esc(a.name)}" onchange="upd('assets','${a.id}','name',this)"></td>
+    <td><select onchange="upd('assets','${a.id}','type',this)">${opts(types,a.type)}</select></td>
+    <td><select onchange="upd('assets','${a.id}','person',this)">${opts(['Gemeinsam',...S.persons],a.person)}</select></td>
+    <td><input type="number" step="any" value="${a.value}" onchange="upd('assets','${a.id}','value',this,1)"></td>
+    <td><button class="x" onclick="del('assets','${a.id}')">×</button></td></tr>`).join('');
+  return`<div class="card"><h2>Vermögen: ${fmt(totalAssets())}</h2>
+   <div class="scroll"><table><tr><th>Position</th><th>Art</th><th>Wem</th><th>Wert (€, Schulden negativ)</th><th></th></tr>${as}</table></div>
+   <div class="row"><button class="b s" onclick="addAsset()">+ Position</button><button class="b" onclick="snap()">Stand speichern</button></div>
+   ${lineChart([...S.snapshots].sort((a,b)=>a.date.localeCompare(b.date)))}</div>
+   <div class="card"><h2>Sparziele</h2><div class="scroll"><table><tr><th>Ziel</th><th>Zielbetrag</th><th>Aktuell</th><th>Sparrate/Monat</th><th>Fortschritt</th><th></th></tr>${gl}</table></div>
+   <div class="row"><button class="b s" onclick="addGoal()">+ Sparziel</button></div></div>`;
+},
+opt(){
+  const rec=recurring(),rs=sum(rec.map(r=>r.monthly));
+  const now=month===curMonth(),s=sums(txs({month,person})),tb=sum(CATS.map(c=>+S.budgets[c]||0));
+  let fc='';
+  if(now&&s.exp>0){const d=new Date(),dim=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),p=s.exp/d.getDate()*dim;
+    fc=`<div class="tip">Hochrechnung bis Monatsende: <b>${fmt(p)}</b> Ausgaben (bisher ${fmt(s.exp)} nach ${d.getDate()} von ${dim} Tagen)${tb?` – Budget gesamt ${fmt(tb)}: <b class="${p>tb?'bad':'good'}">${p>tb?fmt(p-tb)+' drüber':fmt(tb-p)+' Puffer'}</b>`:''}. Grobe Schätzung, Fixkosten verzerren sie.</div>`}
+  const hist=monthsBack(month,4).slice(0,3).map(m=>sums(txs({month:m,person})));
+  const cmp=CATS.map(c=>{const a=s.byCat[c]||0,h=hist.map(x=>x.byCat[c]||0),avg=sum(h)/3;return{c,a,avg,d:a-avg}}).filter(x=>x.a||x.avg).sort((a,b)=>b.d-a.d);
+  return`<div class="card"><h2>Empfehlungen für ${esc(month)}</h2>${tipsHtml(tips())}${fc}</div>
+   <div class="card"><h2>Wiederkehrende Zahlungen (Abos &amp; Fixkosten)</h2>
+   ${rec.length?`<div class="scroll"><table><tr><th>Zahlung</th><th>Kategorie</th><th class="r">pro Monat</th><th class="r">pro Jahr</th></tr>`+rec.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.cat)}</td><td class="r">${fmt(r.monthly)}</td><td class="r">${fmt(r.monthly*12)}</td></tr>`).join('')+`<tr><th>Summe</th><th></th><th class="r">${fmt(rs)}</th><th class="r">${fmt(rs*12)}</th></tr></table></div>`:'<p class="mute">Noch keine erkannt (benötigt ≥ 3 Monate Daten mit ähnlichen Beträgen).</p>'}</div>
+   <div class="card"><h2>Ausgaben vs. Schnitt der 3 Vormonate</h2><table><tr><th>Kategorie</th><th class="r">Dieser Monat</th><th class="r">Ø 3 Monate</th><th class="r">Differenz</th></tr>`+
+   cmp.map(x=>`<tr><td>${x.c}</td><td class="r">${fmt(x.a)}</td><td class="r">${fmt(x.avg)}</td><td class="r ${x.d>0?'bad':'good'}">${x.d>0?'+':''}${fmt(x.d)}</td></tr>`).join('')+`</table></div>`;
+},
+pf(){
+  const p=pfStats(),X=+S.newMoney||0;
+  const hrows=S.holdings.map(h=>`<tr><td><input value="${esc(h.name)}" onchange="upd('holdings','${h.id}','name',this)"></td>
+    <td><input value="${esc(h.ticker)}" onchange="upd('holdings','${h.id}','ticker',this)"></td>
+    <td><input type="number" step="any" value="${h.shares}" onchange="upd('holdings','${h.id}','shares',this,1)"></td>
+    <td><input type="number" step="any" value="${h.price}" onchange="upd('holdings','${h.id}','price',this,1)"></td>
+    <td><input type="number" step="any" value="${h.target}" onchange="upd('holdings','${h.id}','target',this,1)"></td>
+    <td><input type="number" step="any" value="${h.ter}" onchange="upd('holdings','${h.id}','ter',this,1)"></td>
+    <td><button class="x" onclick="del('holdings','${h.id}')">×</button></td></tr>`).join('');
+  // Rebalancing
+  const need=p.items.map(i=>Math.max(0,(+i.target||0)/100*(p.total+X)-i.val)),ns=sum(need);
+  const buy=need.map(n=>ns?n*X/ns:0);
+  const rb=p.items.length&&p.total?`<table><tr><th>Position</th><th class="r">Wert</th><th class="r">Ist</th><th class="r">Ziel</th><th class="r">Nur neues Geld (${fmt(X)})</th><th class="r">Voll-Rebalancing</th></tr>`+
+    p.items.map((i,k)=>{const diff=(+i.target||0)/100*p.total-i.val;return`<tr><td>${esc(i.name||i.ticker)}</td><td class="r">${fmt(i.val)}</td><td class="r">${pct(i.w)}</td><td class="r">${pct(+i.target||0)}</td>
+    <td class="r good">${buy[k]>0.5?'kaufen '+fmt(buy[k])+(i.price>0?` (≈ ${(buy[k]/i.price).toLocaleString('de-DE',{maximumFractionDigits:2})} Stk.)`:''):'–'}</td>
+    <td class="r ${diff>0?'good':'bad'}">${Math.abs(diff)<1?'–':(diff>0?'kaufen ':'verkaufen ')+fmt(Math.abs(diff))}</td></tr>`}).join('')+`</table>`:'<p class="mute">Positionen mit Stückzahl, Kurs und Zielgewicht erfassen.</p>';
+  return`<div class="card"><h2>Depot: ${fmt(p.total)} · Ø Kosten (TER) ${pct(p.ter)} ≙ ${fmt(p.total*p.ter/100)}/Jahr</h2>
+   <div class="scroll"><table><tr><th>Name</th><th>Ticker/ISIN</th><th>Stück</th><th>Kurs (€)</th><th>Ziel %</th><th>TER %</th><th></th></tr>${hrows}</table></div>
+   <div class="row"><button class="b s" onclick="addHolding()">+ Position</button><small class="note">Kurse bitte manuell aktualisieren – die App ruft bewusst keine Online-Daten ab.</small></div></div>
+   <div class="card"><h2>Rebalancing</h2>
+   <div class="row"><label>Neues Geld (Sparrate/Einmalbetrag) € <input type="number" step="any" value="${X}" onchange="S.newMoney=+this.value;save();render()" style="width:120px"></label></div>${rb}</div>
+   <div class="card"><h2>Anpassungsempfehlungen</h2>${p.warnings.length?tipsHtml(p.warnings.map(t=>({lvl:'warn',t}))):'<div class="tip good">Keine Abweichungen – Portfolio liegt im Zielkorridor (±5 Prozentpunkte).</div>'}</div>
+   <div class="card"><h2>Buy-and-Hold: Regeln</h2><ul>
+   <li><b>Strategie festlegen, dann nicht traden:</b> Zielallokation nach Zeithorizont und Risikotoleranz bestimmen und beibehalten.</li>
+   <li><b>Regelmäßig investieren:</b> Sparplan jeden Monat, unabhängig von Kursschwankungen (Cost-Average-Effekt, kein Market Timing).</li>
+   <li><b>Breit streuen &amp; günstig:</b> Welt-Indexfonds/-ETFs statt Einzelaktien; Gesamtkosten (TER) möglichst &lt; 0,3 %.</li>
+   <li><b>Rebalancing:</b> 1× jährlich oder bei &gt; 5 Prozentpunkten Abweichung – vorzugsweise mit neuem Geld, Verkäufe lösen Steuern aus.</li>
+   <li><b>Erst Notgroschen, dann Depot;</b> Sparerpauschbetrag (1.000 € p. P., 2.000 € Ehepaar) per Freistellungsauftrag nutzen.</li></ul>
+   <small class="note">Regelbasierte Orientierung, keine individuelle Anlageberatung und keine Kauf-/Verkaufssignale. Wertentwicklung der Vergangenheit ist kein Indikator für die Zukunft.</small></div>`;
+},
+set(){
+  return`<div class="card"><h2>Personen</h2><div class="row">${S.persons.map((p,i)=>`<input value="${esc(p)}" onchange="renamePerson(${i},this.value)">`).join('')}</div></div>
+   <div class="card"><h2>Eigene Kategorisierungsregeln</h2><small class="note">Enthält der Buchungstext das Stichwort, wird die Kategorie gesetzt. Eigene Regeln haben Vorrang.</small>
+   <table>${S.rules.map((r,i)=>`<tr><td>${esc(r.kw)}</td><td>${esc(r.cat)}</td><td><button class="x" onclick="S.rules.splice(${i},1);save();render()">×</button></td></tr>`).join('')}</table>
+   <div class="row"><input id="rkw" placeholder="Stichwort"><select id="rcat">${opts(ALLCATS)}</select><button class="b s" onclick="addRule()">Regel hinzufügen &amp; anwenden</button></div></div>
+   <div class="card"><h2>Daten &amp; Backup</h2><div class="row">
+   <button class="b" onclick="exportJSON()">Backup herunterladen (JSON)</button>
+   <label class="b s" style="padding:6px 10px;cursor:pointer;border-radius:8px">Backup laden<input type="file" accept=".json" hidden onchange="importJSON(this)"></label>
+   <button class="b s" onclick="if(confirm('Wirklich ALLE Daten löschen?')){S=fresh();save();render()}">Alles löschen</button></div>
+   <small class="note">Daten liegen nur in diesem Browser (localStorage). Zum Teilen oder Gerätewechsel: Backup herunterladen und auf dem anderen Gerät laden. Regelmäßig sichern!</small></div>`;
+}};
+
+/* ---------- Aktionen ---------- */
+function upd(coll,id,f,el,num){const o=S[coll].find(x=>x.id===id);if(!o)return;o[f]=num?(pn(el.value)||0):el.value;save();render()}
+function del(coll,id){S[coll]=S[coll].filter(x=>x.id!==id);save();render()}
+function addGoal(){S.goals.push({id:uid(),name:'Neues Ziel',target:5000,current:0,monthly:100});save();render()}
+function addAsset(){S.assets.push({id:uid(),name:'Neue Position',type:'Konto',person:'Gemeinsam',value:0});save();render()}
+function addHolding(){S.holdings.push({id:uid(),name:'',ticker:'',shares:0,price:0,target:0,ter:0});save();render()}
+function snap(){const d=curMonth(),t=totalAssets();S.snapshots=S.snapshots.filter(x=>x.date!==d);S.snapshots.push({date:d,total:t});save();render()}
+function setPerson(v){person=v;render()}
+function setMonth(v){if(v){month=v;render()}}
+function setCat(id,cat){
+  const t=S.tx.find(x=>x.id===id);t.cat=cat;t.manual=true;const k=mkey(t.desc);
+  if(k&&confirm(`Alle Buchungen mit „${k}“ ebenfalls nach „${cat}“ und als Regel merken?`)){
+    S.rules.unshift({kw:k,cat});S.tx.forEach(x=>{if(!x.manual&&norm(x.desc).includes(k))x.cat=cat})}
+  save();render()}
+function delTx(id){S.tx=S.tx.filter(t=>t.id!==id);save();render()}
+function addTx(){
+  const d=prompt('Datum (TT.MM.JJJJ)',new Date().toLocaleDateString('de-DE'));const date=pd(d);if(!date)return;
+  const a=pn(prompt('Betrag in € (Ausgabe negativ, z. B. -23,50)'));if(isNaN(a))return;
+  const desc=prompt('Beschreibung')||'Manuell';
+  S.tx.push({id:uid(),date,amount:a,desc,cat:categorize(desc,a),person:person==='all'?S.persons[0]:person});save();render()}
+function suggestBudgets(){
+  const h=monthsBack(month,4).slice(0,3).map(m=>sums(txs({month:m,person:'all'})));
+  CATS.forEach(c=>{const l=h.map(x=>x.byCat[c]||0).filter(x=>x>0);if(l.length)S.budgets[c]=Math.round(sum(l)/l.length/10)*10});
+  save();render()}
+function addRule(){const kw=$('#rkw').value.trim(),cat=$('#rcat').value;if(!kw)return;
+  S.rules.unshift({kw,cat});S.tx.forEach(t=>{if(!t.manual)t.cat=categorize(t.desc,t.amount)});save();render()}
+function renamePerson(i,v){const old=S.persons[i];v=v.trim()||old;S.tx.forEach(t=>{if(t.person===old)t.person=v});S.assets.forEach(a=>{if(a.person===old)a.person=v});S.persons[i]=v;if(person===old)person=v;save();render()}
+function exportJSON(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download=`finanzen-backup-${new Date().toISOString().slice(0,10)}.json`;a.click()}
+async function importJSON(inp){const f=inp.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.tx))throw 0;S=Object.assign(fresh(),d);save();render()}catch(e){alert('Ungültige Backup-Datei.')}}
+
+function render(){
+  $('#pf').innerHTML=`<option value="all">Beide</option>`+S.persons.map(p=>`<option${p===person?' selected':''}>${esc(p)}</option>`).join('');
+  $('#mo').value=month==='all'?curMonth():month;
+  $('#nav').innerHTML=TABS.map(([k,l])=>`<button class="${k===view?'on':''}" onclick="view='${k}';render()">${l}</button>`).join('');
+  $('#app').innerHTML=V[view==='wealth'?'wealth':view]();
+}
+render();
+</script>
+</body>
+</html>

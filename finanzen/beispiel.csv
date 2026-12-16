@@ -1,0 +1,57 @@
+Buchungstag;Wertstellung;Auftraggeber/Empfänger;Verwendungszweck;Betrag;Währung
+01.09.2026;01.09.2026;Arbeitgeber GmbH;Gehalt 9/2026;3200,00;EUR
+02.09.2026;02.09.2026;Vermieter Müller;Miete Wohnung;-1050,00;EUR
+03.09.2026;03.09.2026;Netflix;Netflix Abo;-13,99;EUR
+03.09.2026;03.09.2026;Spotify;Spotify Premium;-10,99;EUR
+05.09.2026;05.09.2026;Fitness First;Fitnessstudio Beitrag;-29,90;EUR
+06.09.2026;06.09.2026;Trade Republic;Sparplan ETF;-400,00;EUR
+07.09.2026;07.09.2026;REWE Markt 343;Kartenzahlung;-61,48;EUR
+10.09.2026;10.09.2026;REWE Markt 233;Kartenzahlung;-45,90;EUR
+13.09.2026;13.09.2026;REWE Markt 718;Kartenzahlung;-53,18;EUR
+16.09.2026;16.09.2026;REWE Markt 694;Kartenzahlung;-24,59;EUR
+19.09.2026;19.09.2026;REWE Markt 113;Kartenzahlung;-83,62;EUR
+22.09.2026;22.09.2026;REWE Markt 580;Kartenzahlung;-38,15;EUR
+20.09.2026;20.09.2026;Aral Tankstelle;Kartenzahlung;-50,86;EUR
+22.09.2026;22.09.2026;Restaurant Roma;Kartenzahlung;-79,78;EUR
+01.10.2026;01.10.2026;Arbeitgeber GmbH;Gehalt 10/2026;3200,00;EUR
+02.10.2026;02.10.2026;Vermieter Müller;Miete Wohnung;-1050,00;EUR
+03.10.2026;03.10.2026;Netflix;Netflix Abo;-13,99;EUR
+03.10.2026;03.10.2026;Spotify;Spotify Premium;-10,99;EUR
+05.10.2026;05.10.2026;Fitness First;Fitnessstudio Beitrag;-29,90;EUR
+06.10.2026;06.10.2026;Trade Republic;Sparplan ETF;-400,00;EUR
+07.10.2026;07.10.2026;REWE Markt 581;Kartenzahlung;-57,87;EUR
+10.10.2026;10.10.2026;REWE Markt 662;Kartenzahlung;-53,34;EUR
+13.10.2026;13.10.2026;REWE Markt 754;Kartenzahlung;-80,27;EUR
+16.10.2026;16.10.2026;REWE Markt 337;Kartenzahlung;-64,44;EUR
+19.10.2026;19.10.2026;REWE Markt 988;Kartenzahlung;-84,81;EUR
+22.10.2026;22.10.2026;REWE Markt 499;Kartenzahlung;-71,89;EUR
+20.10.2026;20.10.2026;Aral Tankstelle;Kartenzahlung;-61,79;EUR
+22.10.2026;22.10.2026;Restaurant Roma;Kartenzahlung;-33,20;EUR
+01.11.2026;01.11.2026;Arbeitgeber GmbH;Gehalt 11/2026;3200,00;EUR
+02.11.2026;02.11.2026;Vermieter Müller;Miete Wohnung;-1050,00;EUR
+03.11.2026;03.11.2026;Netflix;Netflix Abo;-13,99;EUR
+03.11.2026;03.11.2026;Spotify;Spotify Premium;-10,99;EUR
+05.11.2026;05.11.2026;Fitness First;Fitnessstudio Beitrag;-29,90;EUR
+06.11.2026;06.11.2026;Trade Republic;Sparplan ETF;-400,00;EUR
+07.11.2026;07.11.2026;REWE Markt 876;Kartenzahlung;-87,02;EUR
+10.11.2026;10.11.2026;REWE Markt 143;Kartenzahlung;-41,09;EUR
+13.11.2026;13.11.2026;REWE Markt 131;Kartenzahlung;-77,65;EUR
+16.11.2026;16.11.2026;REWE Markt 375;Kartenzahlung;-53,09;EUR
+19.11.2026;19.11.2026;REWE Markt 836;Kartenzahlung;-84,41;EUR
+22.11.2026;22.11.2026;REWE Markt 496;Kartenzahlung;-69,99;EUR
+20.11.2026;20.11.2026;Aral Tankstelle;Kartenzahlung;-68,03;EUR
+22.11.2026;22.11.2026;Restaurant Roma;Kartenzahlung;-49,75;EUR
+01.12.2026;01.12.2026;Arbeitgeber GmbH;Gehalt 12/2026;3200,00;EUR
+02.12.2026;02.12.2026;Vermieter Müller;Miete Wohnung;-1050,00;EUR
+03.12.2026;03.12.2026;Netflix;Netflix Abo;-13,99;EUR
+03.12.2026;03.12.2026;Spotify;Spotify Premium;-10,99;EUR
+05.12.2026;05.12.2026;Fitness First;Fitnessstudio Beitrag;-29,90;EUR
+06.12.2026;06.12.2026;Trade Republic;Sparplan ETF;-400,00;EUR
+07.12.2026;07.12.2026;REWE Markt 920;Kartenzahlung;-60,38;EUR
+10.12.2026;10.12.2026;REWE Markt 237;Kartenzahlung;-81,52;EUR
+13.12.2026;13.12.2026;REWE Markt 199;Kartenzahlung;-22,51;EUR
+16.12.2026;16.12.2026;REWE Markt 606;Kartenzahlung;-35,19;EUR
+19.12.2026;19.12.2026;REWE Markt 788;Kartenzahlung;-50,53;EUR
+22.12.2026;22.12.2026;REWE Markt 741;Kartenzahlung;-79,87;EUR
+20.12.2026;20.12.2026;Aral Tankstelle;Kartenzahlung;-55,53;EUR
+22.12.2026;22.12.2026;Restaurant Roma;Kartenzahlung;-71,67;EUR
